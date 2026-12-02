@@ -72,3 +72,11 @@ docker run -t -i --rm -p 8080:8080 -p 8081:8081 -p 8082:8082 -p 80:80 -w /calcul
 ```
 
 O workflow chama a API de ativação dele mesmo a cada execução, para o GitHub não desativar o agendamento após 60 dias sem atividade.
+
+## Documentação do fork
+
+- [Matriz de versões e atualização da base](docs/matriz-versoes.md)
+- [Guia Docker e troubleshooting](docs/docker.md)
+- [Exemplos de API](docs/exemplos.md)
+- [OpenAPI por release](docs/openapi/README.md)
+- [Changelog](CHANGELOG.md) · [Segurança](SECURITY.md)
