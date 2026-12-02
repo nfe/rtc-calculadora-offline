@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   main:
-    runs-on: [self-hosted, Linux, X64] # runners no Brasil: o Serpro derruba a conexão vinda do GitHub-hosted (NFE-498)
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -37,8 +37,8 @@ jobs:
       - name: Obter URL e baixar o pacote
         run: |
           set -euo pipefail
-          URL=$(curl -fsS --retry 3 "$API_URL" | jq -er '.downloadUrl')
-          curl -fL --retry 3 --retry-delay 10 -o calculadora.zip "$URL"
+          URL=$(curl -fsS --retry 5 --retry-all-errors --retry-delay 30 "$API_URL" | jq -er '.downloadUrl')
+          curl -fL --retry 5 --retry-all-errors --retry-delay 30 -o calculadora.zip "$URL"
           mkdir pacote
           unzip -q calculadora.zip -d pacote
           test -f pacote/calculadora.tar.gz
