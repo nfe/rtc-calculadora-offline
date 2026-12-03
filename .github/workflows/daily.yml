@@ -27,7 +27,7 @@ jobs:
       API_URL: https://piloto-cbs.tributos.gov.br/servico/calculadora-consumo/api/calculadora/download/url?platform=default
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # O GitHub desativa workflows agendados após 60 dias sem atividade no repositório.
       # Esta chamada mantém o agendamento ativo (causa do workflow parado desde mai/2026).
