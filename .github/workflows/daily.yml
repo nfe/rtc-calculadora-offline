@@ -37,8 +37,8 @@ jobs:
       - name: Obter URL e baixar o pacote
         run: |
           set -euo pipefail
-          URL=$(curl -fsS --retry 3 "$API_URL" | jq -er '.downloadUrl')
-          curl -fL --retry 3 --retry-delay 10 -o calculadora.zip "$URL"
+          URL=$(curl -fsS --retry 5 --retry-all-errors --retry-delay 30 "$API_URL" | jq -er '.downloadUrl')
+          curl -fL --retry 5 --retry-all-errors --retry-delay 30 -o calculadora.zip "$URL"
           mkdir pacote
           unzip -q calculadora.zip -d pacote
           test -f pacote/calculadora.tar.gz
