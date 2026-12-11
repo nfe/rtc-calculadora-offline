@@ -74,9 +74,10 @@ jobs:
           cp pacote/versoes.txt versoes.txt
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git switch -c "sync/${{ steps.version.outputs.tag }}"
           git add -A codigo-fonte-backend codigo-fonte-backend.md5 versoes.txt
           git commit -m "Update backend source code - $(date -u +'%Y-%m-%d')"
-          git push
+          git push --force origin HEAD
 
       - name: Publicar release com a imagem Docker e os pacotes
         if: steps.version.outputs.release_exists == 'false'
@@ -106,4 +107,5 @@ jobs:
             echo "### Versão: ${{ steps.version.outputs.tag }}"
             echo "- Código-fonte mudou: ${{ steps.version.outputs.source_changed }}"
             echo "- Release já existia: ${{ steps.version.outputs.release_exists }}"
+            echo "- Branch (se o código mudou): sync/${{ steps.version.outputs.tag }} (abrir PR para main)"
           } >> "$GITHUB_STEP_SUMMARY"
