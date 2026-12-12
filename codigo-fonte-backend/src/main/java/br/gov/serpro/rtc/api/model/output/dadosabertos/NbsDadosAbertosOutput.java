@@ -14,6 +14,11 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Saída da API de dados abertos que apresenta o detalhamento tributário
+ * completo de um código NBS. Expõe a estrutura classificatória do serviço e as
+ * informações tributárias associadas para consulta pública das regras vigentes.
+ */
 @Getter
 @Setter
 @Builder
@@ -22,6 +27,9 @@ public class NbsDadosAbertosOutput implements SerializationVisibility {
 
     @Schema(name = "tributadoPeloImpostoSeletivo", description = "Tributado pelo Imposto Seletivo", example = "")
     private final boolean tributadoPeloImpostoSeletivo;
+
+    @Schema(name = "temAliquotaAdValorem", description = "Indica se a NBS possui alíquota ad valorem do Imposto Seletivo, mesmo que o valor ainda não tenha sido definido em lei", example = "")
+    private final boolean temAliquotaAdValorem;
 
     @Schema(name = "aliquotaAdValorem", description = "Alíquota ad valorem do Imposto Seletivo", example = "")
     private final BigDecimal aliquotaAdValorem;

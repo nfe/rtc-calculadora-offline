@@ -8,6 +8,10 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.ToString;
 
+/**
+ * Modelo interno que agrupa os tratamentos de classificação e os metadados de
+ * desoneração aplicáveis ao item.
+ */
 @ToString
 @Getter
 @Builder
@@ -17,6 +21,6 @@ public final class TratamentoClassificacaoModel {
     private final TratamentoClassificacaoDTO tratamentoClassificacaoImpostoSeletivo;
     private final TratamentoClassificacaoDTO tratamentoClassificacaoCbsIbsDesoneracao;
     private final AliquotaImpostoSeletivoModel aliquotaImpostoSeletivo;
-    private final Boolean temDesoneracao;
+    private final boolean temDesoneracao;
 
 }

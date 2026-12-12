@@ -6,13 +6,19 @@ package br.gov.serpro.rtc.api.exceptionhandler;
 import java.net.URI;
 import java.util.stream.Stream;
 
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import br.gov.serpro.rtc.api.util.HttpUtils;
 import br.gov.serpro.rtc.domain.service.exception.AliquotaAdRemNaoEncontradaException;
+import br.gov.serpro.rtc.domain.service.exception.AliquotaImpostoSeletivoNaoInformadaException;
 import br.gov.serpro.rtc.domain.service.exception.AliquotaReferenciaNaoEncontradaException;
+import br.gov.serpro.rtc.domain.service.exception.AliquotasNominaisInformadasIndevidamenteException;
+import br.gov.serpro.rtc.domain.service.exception.AliquotasNominaisNaoInformadasException;
+import br.gov.serpro.rtc.domain.service.exception.BaseCalculoInconsistenteException;
+import br.gov.serpro.rtc.domain.service.exception.BaseCalculoMenorBaseCalculoImpostoSeletivoException;
+import br.gov.serpro.rtc.domain.service.exception.BaseCalculoNaoInformadaException;
 import br.gov.serpro.rtc.domain.service.exception.CampoInvalidoException;
-import br.gov.serpro.rtc.domain.service.exception.CaptchaException;
 import br.gov.serpro.rtc.domain.service.exception.ClassificacaoTributariaNaoEncontradaException;
 import br.gov.serpro.rtc.domain.service.exception.ClassificacaoTributariaNaoVinculadaSituacaoTributariaException;
 import br.gov.serpro.rtc.domain.service.exception.DataFatoGeradorNaoInformadaException;
@@ -23,7 +29,6 @@ import br.gov.serpro.rtc.domain.service.exception.FormaAplicacaoNaoDefinidaExcep
 import br.gov.serpro.rtc.domain.service.exception.ImpostoSeletivoInformadoIndevidamenteException;
 import br.gov.serpro.rtc.domain.service.exception.ImpostoSeletivoNaoInformadoException;
 import br.gov.serpro.rtc.domain.service.exception.IncompatibilidadeSuspensaoException;
-import br.gov.serpro.rtc.domain.service.exception.ItemDuplicadoException;
 import br.gov.serpro.rtc.domain.service.exception.MunicipioNaoEncontradoException;
 import br.gov.serpro.rtc.domain.service.exception.MunicipioNaoPertencenteException;
 import br.gov.serpro.rtc.domain.service.exception.NbsCompletoNaoInformadoException;
@@ -43,6 +48,10 @@ import br.gov.serpro.rtc.domain.service.exception.UfNaoEncontradaException;
 import lombok.Getter;
 import lombok.NonNull;
 
+/**
+ * Enumera os tipos de problema retornados pela API, associando cada exceção
+ * mapeada ao título e ao caminho usados no {@link ProblemDetail}.
+ */
 @Getter
 public enum ProblemType {
 
@@ -77,6 +86,25 @@ public enum ProblemType {
     IMPOSTO_SELETIVO_INFORMADO_INDEVIDAMENTE(ImpostoSeletivoInformadoIndevidamenteException.class,
             "Dados do Imposto Seletivo informados indevidamente", "dados-imposto-seletivo-informados-indevidamente"),
 
+    ALIQUOTA_IMPOSTO_SELETIVO_NAO_INFORMADA(AliquotaImpostoSeletivoNaoInformadaException.class,
+            "Alíquota do Imposto Seletivo não informada", "aliquota-imposto-seletivo-nao-informada"),
+
+    ALIQUOTAS_NOMINAIS_INFORMADAS_INDEVIDAMENTE(AliquotasNominaisInformadasIndevidamenteException.class,
+            "Alíquotas nominais informadas indevidamente", "aliquotas-nominais-informadas-indevidamente"),
+
+    ALIQUOTAS_NOMINAIS_NAO_INFORMADAS(AliquotasNominaisNaoInformadasException.class,
+            "Alíquotas nominais não informadas", "aliquotas-nominais-nao-informadas"),
+
+    BASE_CALCULO_NAO_INFORMADA(BaseCalculoNaoInformadaException.class,
+            "Base de cálculo não informada", "base-calculo-nao-informada"),
+
+    BASE_CALCULO_INCONSISTENTE(BaseCalculoInconsistenteException.class,
+            "Base de cálculo inconsistente", "base-calculo-inconsistente"),
+
+    BASE_CALCULO_MENOR_BASE_CALCULO_IMPOSTO_SELETIVO(BaseCalculoMenorBaseCalculoImpostoSeletivoException.class,
+            "Base de cálculo menor que a base de cálculo do Imposto Seletivo",
+            "base-calculo-menor-base-calculo-imposto-seletivo"),
+
     ERRO_NOMENCLATURA(NomenclaturaException.class, "Erro de nomenclatura", "erro-nomenclatura"),
 
     ERRO_INTERNO_SISTEMA(ErroInternoSistemaException.class, "Erro interno do sistema", "erro-interno-de-sistema"),
@@ -101,8 +129,6 @@ public enum ProblemType {
 
     NBS_NAO_ENCONTRADO(NbsNaoEncontradaException.class, "NBS não encontrada", "nbs-nao-encontrada"),
 
-    ITEM_DUPLICADO(ItemDuplicadoException.class, "Item duplicado", "item-duplicado"),
-
     MUNICIPIO_NAO_ENCONTRADO(MunicipioNaoEncontradoException.class, "Município não encontrado",
             "municipio-nao-encontrado"),
     MUNICIPIO_NAO_PERTENCE_UF(MunicipioNaoPertencenteException.class, "Município não pertencente à UF",
@@ -119,9 +145,9 @@ public enum ProblemType {
 
     ERRO_NEGOCIO(NegocioException.class, "Violação de regra de negócio", "erro-negocio"),
     
-    ERRO_CAPTCHA(CaptchaException.class, "Erro de Captcha", "erro-captcha"),
-
     METHOD_ARGUMENT_TYPE_MISMATCH(MethodArgumentTypeMismatchException.class, "Tipo de argumento inválido", "tipo-argumento-invalido"),
+    
+    ERRO_LEITURA_MENSAGEM(HttpMessageNotReadableException.class, "Erro na leitura da mensagem", "erro-leitura-mensagem"),
     
     ERRO_SISTEMA(Exception.class, "Erro de sistema não previsto", "erro-de-sistema-nao-previsto"),
     

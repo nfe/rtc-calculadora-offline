@@ -13,6 +13,12 @@ import org.springframework.stereotype.Repository;
 
 import br.gov.serpro.rtc.domain.model.entity.NcmAplicavel;
 
+/**
+ * Repositório Spring Data JPA que gerencia os vínculos entre códigos NCM e
+ * classificações tributárias aplicáveis. É usado para validar se uma mercadoria
+ * pode ser enquadrada em determinada classificação, considerando exceções e
+ * vigência.
+ */
 @Repository
 public interface NcmAplicavelRepository extends JpaRepository<NcmAplicavel, Long> {
 
@@ -48,6 +54,11 @@ public interface NcmAplicavelRepository extends JpaRepository<NcmAplicavel, Long
             @Param("idClassificacaoTributaria") Long idClassificacaoTributaria, 
             @Param("data") LocalDate data);
 
+    /*
+     * Indica a existência de vínculo vigente cobrindo o NCM sem NENHUMA
+     * exceção vigente associada (o anexo modela um vínculo genérico duplicado
+     * por exceção; ver a tabela-verdade em NcmAplicavelService).
+     */
     @Query("""
             SELECT EXISTS (
                 SELECT 1
@@ -74,6 +85,7 @@ public interface NcmAplicavelRepository extends JpaRepository<NcmAplicavel, Long
                 SELECT 1
                 FROM NcmAplicavel n
                 WHERE n.classificacaoTributaria.id = :idClassificacaoTributaria
+                AND :data BETWEEN n.inicioVigencia AND COALESCE(n.fimVigencia, :data)
             )
             """)
     @Cacheable(cacheNames = "NcmAplicavelRepository.tem")
