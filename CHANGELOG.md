@@ -5,4 +5,4 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Este arqui
 ## [Não lançado]
 
 ### Adicionado
-- `docs/matriz-versoes.md`, `docs/exemplos.md`, `docs/docker.md`, `docs/openapi/README.md`, `CHANGELOG.md` e `SECURITY.md`.
+- `docs/matriz-versoes.md`, `docs/exemplos.md`, `docs/docker.md`, `docs/openapi/README.md` e `CHANGELOG.md`.

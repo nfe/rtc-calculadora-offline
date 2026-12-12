@@ -37,4 +37,4 @@ Teste: `curl -s http://localhost:8080/calculadora/dados-abertos/versao`.
 
 ## Licença do pacote offline
 
-O repositório não tem arquivo `LICENSE`, e o pacote oficial da Receita Federal não traz licença neste espelho. Trate o conteúdo como **redistribuição de um pacote público oficial, sem licença declarada**. Antes de redistribuir fora da NFE.io, valide com o jurídico. Use a calculadora como motor de cálculo; não a apresente como produto da NFE.io.
+O pacote oficial da Receita Federal não traz licença neste espelho. O código próprio do repositório segue a [LICENSE](../LICENSE) (MIT) e o [NOTICE](../NOTICE), que separam o que é da NFE.io do que é redistribuição do pacote público oficial. Antes de redistribuir fora da NFE.io, valide com o jurídico. Use a calculadora como motor de cálculo; não a apresente como produto da NFE.io.
