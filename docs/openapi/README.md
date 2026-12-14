@@ -5,7 +5,7 @@ Objetivo: guardar um `openapi.json` por release, para comparar mudanças de cont
 ## Como gerar
 
 1. Suba a calculadora (ver `../docker.md`).
-2. Baixe o contrato: `curl -s http://localhost:8080/v3/api-docs -o docs/openapi/openapi-pacote-AAAAMMDD-HHMMSS.json` (caminho padrão do springdoc; confirme em `application-offline.yml`, chave `springdoc`).
+2. Baixe o contrato: `curl -s http://localhost:8080/api-docs -o docs/openapi/openapi-pacote-AAAAMMDD-HHMMSS.json` (caminho padrão do springdoc; definido em `application-offline.yml`, chave `springdoc.api-docs.path`).
 3. Faça commit no mesmo PR que atualiza `matriz-versoes.md`.
 
 ## Estado
