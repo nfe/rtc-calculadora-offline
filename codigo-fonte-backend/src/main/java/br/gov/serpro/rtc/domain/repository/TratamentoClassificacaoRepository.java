@@ -9,12 +9,17 @@ import java.util.List;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.stereotype.Repository;
+import org.springframework.data.repository.query.Param;
 
 import br.gov.serpro.rtc.domain.model.dto.TratamentoClassificacaoDTO;
 import br.gov.serpro.rtc.domain.model.entity.TratamentoClassificacao;
 
-@Repository
+/**
+ * Repositório Spring Data JPA central para consultas de vínculo entre
+ * classificação tributária e tratamento tributário. Dá suporte à recuperação de
+ * regras de tributação, situações tributárias, validações para DF-e e
+ * relatórios usados pela calculadora.
+ */
 public interface TratamentoClassificacaoRepository extends JpaRepository<TratamentoClassificacao, Long> {
 
     /*
@@ -43,16 +48,19 @@ public interface TratamentoClassificacaoRepository extends JpaRepository<Tratame
                 tt.TRTR_DESCRICAO,
                 tt.TRTR_IN_INCOMPATIVEL_COM_SUSPENSAO,
                 tt.TRTR_IN_EXIGE_GRUPO_DESONERACAO,
-                tt.TRTR_IN_POSSUI_PERCENTUAL_REDUCAO,
+                st.SITR_IND_GRED,
                 ct.CLTR_ID,
                 ct.CLTR_DATA_ATUALIZACAO
             FROM TRATAMENTO_CLASSIFICACAO tc
             JOIN CLASSIFICACAO_TRIBUTARIA ct ON tc.TRCL_CLTR_ID = ct.CLTR_ID
+            JOIN SITUACAO_TRIBUTARIA st ON st.SITR_ID = ct.CLTR_SITR_ID
             JOIN TRATAMENTO_TRIBUTARIO tt ON tt.TRTR_ID = tc.TRCL_TRTR_ID
             WHERE ct.CLTR_SITR_ID = :idSituacaoTributaria
                 AND :data BETWEEN tc.TRCL_INICIO_VIGENCIA AND COALESCE(tc.TRCL_FIM_VIGENCIA, :data)
                 AND :data BETWEEN ct.CLTR_INICIO_VIGENCIA AND COALESCE(ct.CLTR_FIM_VIGENCIA, :data)
                 AND :data BETWEEN tt.TRTR_INICIO_VIGENCIA AND COALESCE(tt.TRTR_FIM_VIGENCIA, :data)
+                AND :data BETWEEN st.SITR_INICIO_VIGENCIA AND COALESCE(st.SITR_FIM_VIGENCIA, :data)
+            ORDER BY ct.CLTR_CD
             """, nativeQuery = true)
     List<Object[]> consultarTratamentoClassificacaoPorIdSituacaoTributaria(Long idSituacaoTributaria, LocalDate data);
 
@@ -66,7 +74,7 @@ public interface TratamentoClassificacaoRepository extends JpaRepository<Tratame
                 tt.TRTR_DESCRICAO,
                 tt.TRTR_IN_INCOMPATIVEL_COM_SUSPENSAO,
                 tt.TRTR_IN_EXIGE_GRUPO_DESONERACAO,
-                tt.TRTR_IN_POSSUI_PERCENTUAL_REDUCAO,
+                st.SITR_IND_GRED,
                 ct.CLTR_IN_APROPRIACAO_CREDITOS_ADQUIRENTES_CBS,
                 ct.CLTR_IN_APROPRIACAO_CREDITOS_ADQUIRENTES_IBS,
                 ct.CLTR_IN_CREDITO_PRESUMIDO_FORNECEDOR,
@@ -78,7 +86,8 @@ public interface TratamentoClassificacaoRepository extends JpaRepository<Tratame
                 pr_ibsmun.PERE_VALOR AS PERCENTUAL_REDUCAO_IBSMUN,
                 -- Dados novos da situação tributária
                 st.SITR_IND_GDIF,
-                ct.CLTR_DATA_ATUALIZACAO
+                ct.CLTR_DATA_ATUALIZACAO,
+                ct.CLTR_TPRBSN
             FROM TRATAMENTO_CLASSIFICACAO tc
             JOIN CLASSIFICACAO_TRIBUTARIA ct ON tc.TRCL_CLTR_ID = ct.CLTR_ID
             JOIN SITUACAO_TRIBUTARIA st ON st.SITR_ID = ct.CLTR_SITR_ID
@@ -99,16 +108,22 @@ public interface TratamentoClassificacaoRepository extends JpaRepository<Tratame
               AND :data BETWEEN tt.TRTR_INICIO_VIGENCIA AND COALESCE(tt.TRTR_FIM_VIGENCIA, :data)
               AND :data BETWEEN tst.TRST_INICIO_VIGENCIA AND COALESCE(tst.TRST_FIM_VIGENCIA, :data)
               AND tst.TRST_TBTO_ID == 2
+              AND (:codigo IS NULL OR ct.CLTR_CD = :codigo)
+            ORDER BY ct.CLTR_CD
             """, nativeQuery = true)
-    List<Object[]> consultarTratamentoClassificacaoCbsIbs(LocalDate data);
+    List<Object[]> consultarTratamentoClassificacaoCbsIbs(
+        @Param("codigo") String codigo,
+        @Param("data") LocalDate data);
     
     @Cacheable(cacheNames = "TratamentoClassificacaoRepository.consultarValidadeDfeClassificacaoTributaria")
     @Query(value = """
         SELECT
-            ct.CLTR_ID, -------------------------- [0] idClassificacaoTributaria
-            ct.CLTR_NOMENCLATURA, ---------------- [1] nomenclatura
-            tt.TRTR_IN_EXIGE_GRUPO_DESONERACAO, -- [2] exigeGrupoTributacaoRegular
-            st.SITR_IND_GDIF --------------------- [3] permiteDiferimento
+            ct.CLTR_ID, ----------------------------- [0] idClassificacaoTributaria
+            ct.CLTR_NOMENCLATURA, ------------------- [1] nomenclatura
+            tt.TRTR_IN_EXIGE_GRUPO_DESONERACAO, ----- [2] exigeGrupoTributacaoRegular
+            st.SITR_IND_GDIF, ----------------------- [3] permiteDiferimento
+            ct.CLTR_IND_GCREDPRESOPER, -------------- [4] possibilidadeCreditoPresumido
+            st.SITR_IND_GIBSCBS --------------------- [5] exigeGrupoIbsCbs
         FROM TRATAMENTO_CLASSIFICACAO tc
         INNER JOIN CLASSIFICACAO_TRIBUTARIA ct ON tc.TRCL_CLTR_ID = ct.CLTR_ID
             AND :data BETWEEN ct.CLTR_INICIO_VIGENCIA AND COALESCE(ct.CLTR_FIM_VIGENCIA, :data)
@@ -127,6 +142,7 @@ public interface TratamentoClassificacaoRepository extends JpaRepository<Tratame
 
     @Query(value = """
             SELECT
+                ct.CLTR_ID,
                 ct.CLTR_CD,
                 ct.CLTR_DESCRICAO,
                 ct.CLTR_TIPO_ALIQUOTA,
@@ -134,19 +150,27 @@ public interface TratamentoClassificacaoRepository extends JpaRepository<Tratame
                 tt.TRTR_DESCRICAO,
                 tt.TRTR_IN_INCOMPATIVEL_COM_SUSPENSAO,
                 tt.TRTR_IN_EXIGE_GRUPO_DESONERACAO,
+                st.SITR_IND_GRED,
                 tt.TRTR_IN_POSSUI_PERCENTUAL_REDUCAO,
+                st.SITR_IND_GDIF,
                 ct.CLTR_DATA_ATUALIZACAO
             FROM TRATAMENTO_CLASSIFICACAO tc
             JOIN CLASSIFICACAO_TRIBUTARIA ct ON tc.TRCL_CLTR_ID = ct.CLTR_ID
+            JOIN SITUACAO_TRIBUTARIA st ON st.SITR_ID = ct.CLTR_SITR_ID
             JOIN TRATAMENTO_TRIBUTARIO tt ON tt.TRTR_ID = tc.TRCL_TRTR_ID
             JOIN TRIBUTO_SITUACAO_TRIBUTARIA tst ON tst.TRST_SITR_ID = ct.CLTR_SITR_ID
             WHERE :data BETWEEN tc.TRCL_INICIO_VIGENCIA AND COALESCE(tc.TRCL_FIM_VIGENCIA, :data)
               AND :data BETWEEN ct.CLTR_INICIO_VIGENCIA AND COALESCE(ct.CLTR_FIM_VIGENCIA, :data)
               AND :data BETWEEN tt.TRTR_INICIO_VIGENCIA AND COALESCE(tt.TRTR_FIM_VIGENCIA, :data)
               AND :data BETWEEN tst.TRST_INICIO_VIGENCIA AND COALESCE(tst.TRST_FIM_VIGENCIA, :data)
+              AND :data BETWEEN st.SITR_INICIO_VIGENCIA AND COALESCE(st.SITR_FIM_VIGENCIA, :data)
               AND tst.TRST_TBTO_ID == 1
+              AND (:codigo IS NULL OR ct.CLTR_CD = :codigo)
+            ORDER BY ct.CLTR_CD
             """, nativeQuery = true)
-    List<Object[]> consultarTratamentoClassificacaoImpostoSeletivo(LocalDate data);
+    List<Object[]> consultarTratamentoClassificacaoImpostoSeletivo(
+        @Param("codigo") String codigo,
+        @Param("data") LocalDate data);
 
     @Query(value = """
             SELECT
@@ -157,7 +181,7 @@ public interface TratamentoClassificacaoRepository extends JpaRepository<Tratame
                 tt.TRTR_DESCRICAO,
                 tt.TRTR_IN_INCOMPATIVEL_COM_SUSPENSAO,
                 tt.TRTR_IN_EXIGE_GRUPO_DESONERACAO,
-                tt.TRTR_IN_POSSUI_PERCENTUAL_REDUCAO,
+                st.SITR_IND_GRED,
                 ct.CLTR_ID,
                 ct.CLTR_DATA_ATUALIZACAO
             FROM TRATAMENTO_CLASSIFICACAO tc

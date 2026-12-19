@@ -9,7 +9,7 @@ import java.util.function.Predicate;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import tools.jackson.databind.annotation.JsonSerialize;
 
 import br.gov.serpro.rtc.api.model.SerializationVisibility;
 import br.gov.serpro.rtc.api.model.roc.reduce.MonofasiaTotalAccumulator;
@@ -18,6 +18,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Consolida os totais da tributação monofásica do ROC, separados entre
+ * incidência padrão, sujeita à retenção e retida anteriormente.
+ */
 @Getter
 @Setter
 @JsonInclude(NON_NULL)
