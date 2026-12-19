@@ -8,18 +8,26 @@ import java.math.BigDecimal;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import tools.jackson.databind.annotation.JsonSerialize;
 
 import br.gov.serpro.rtc.api.model.SerializationVisibility;
 import br.gov.serpro.rtc.config.serializer.BigDecimalTDec1302Serializer;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
+import lombok.extern.jackson.Jacksonized;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Agrupa a base de cálculo e a composição dos valores de IBS e CBS do item.
+ *
+ * Inclui o detalhamento por UF, município, CBS e grupos específicos de
+ * tributação regular ou compra governamental.
+ */
 @Getter
 @Setter
 @Builder
+@Jacksonized
 @JsonInclude(NON_NULL)
 @JsonPropertyOrder({ "vBC", "gIBSUF", "gIBSMun", "vIBS", "gCBS", "gTribRegular", "gTribCompraGov" })
 public class GrupoIBSCBSDomain implements SerializationVisibility {

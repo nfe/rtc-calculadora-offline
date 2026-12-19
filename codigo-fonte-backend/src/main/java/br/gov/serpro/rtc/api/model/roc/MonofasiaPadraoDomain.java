@@ -9,7 +9,7 @@ import java.util.Optional;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import tools.jackson.databind.annotation.JsonSerialize;
 
 import br.gov.serpro.rtc.api.model.SerializationVisibility;
 import br.gov.serpro.rtc.api.model.output.CbsIbsOutput;
@@ -19,12 +19,18 @@ import br.gov.serpro.rtc.config.serializer.BigDecimalTDec1104OpRTCSerializer;
 import br.gov.serpro.rtc.config.serializer.BigDecimalTDec1302Serializer;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
+import lombok.extern.jackson.Jacksonized;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Representa a tributação monofásica padrão do item, com quantidade tributável,
+ * alíquotas ad rem e valores de IBS e CBS.
+ */
 @Getter
 @Setter
 @Builder
+@Jacksonized
 @JsonInclude(NON_NULL)
 @JsonPropertyOrder({ "qBCMono", "adRemIBS", "adRemCBS", "vIBSMono", "vCBSMono" })
 public class MonofasiaPadraoDomain implements SerializationVisibility {
