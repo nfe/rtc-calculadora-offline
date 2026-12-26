@@ -12,12 +12,18 @@ import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import br.gov.serpro.rtc.api.model.SerializationVisibility;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
+import lombok.extern.jackson.Jacksonized;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Agrupa os tributos calculados para um item do ROC, contemplando Imposto
+ * Seletivo e o conjunto IBS/CBS.
+ */
 @Getter
 @Setter
 @Builder
+@Jacksonized
 @JsonInclude(NON_NULL)
 @JsonPropertyOrder({ "IS", "IBSCBS" })
 public class TributosDomain implements SerializationVisibility {

@@ -12,6 +12,10 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Saída de dados abertos com validações entre a sigla do DFe informado e a
+ * classificação tributária.
+ */
 @Getter
 @Setter
 @Builder
@@ -32,5 +36,11 @@ public class ValidadeDfeClassificacaoTributariaDadosAbertosOutput implements Ser
 
     @Schema(name = "permiteDiferimento", description = "Indica se a classificação tributária permite diferimento", example = "false")
     private boolean permiteDiferimento;
+
+    @Schema(name = "possibilidadeCreditoPresumido", description = "Indica se há possibilidade de crédito presumido na operação", example = "false")
+    private boolean possibilidadeCreditoPresumido;
+    
+    @Schema(name = "exigeGrupoIbsCbs", description = "Indica se deve ser preenchido o grupo de informações padrão do IBS e da CBS no documento fiscal", example = "false")
+    private boolean exigeGrupoIbsCbs;
 
 }

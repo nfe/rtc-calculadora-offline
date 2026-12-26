@@ -11,12 +11,18 @@ import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import br.gov.serpro.rtc.api.model.SerializationVisibility;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
+import lombok.extern.jackson.Jacksonized;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Saída com o detalhamento do tributo apurado para CBS ou IBS em um trecho de
+ * pedágio.
+ */
 @Getter
 @Setter
 @Builder
+@Jacksonized
 @JsonInclude(Include.NON_NULL)
 public final class TributoPedagioOutput implements SerializationVisibility {
 

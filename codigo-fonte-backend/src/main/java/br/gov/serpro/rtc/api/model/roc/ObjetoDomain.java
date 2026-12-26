@@ -11,23 +11,33 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 
 import br.gov.serpro.rtc.api.model.SerializationVisibility;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
+import lombok.extern.jackson.Jacksonized;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Representa um objeto/item do resultado do cálculo, identificado por número
+ * sequencial e pela estrutura completa de tributos apurados para o item.
+ */
 @Getter
 @Setter
 @Builder
+@Jacksonized
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @JsonInclude(NON_NULL)
-@JsonPropertyOrder({ "nObj", "tribCalc" })
+@JsonPropertyOrder({ "nObj", "tribCalc", "calculoSimulado" })
 public final class ObjetoDomain implements SerializationVisibility, Comparable<ObjetoDomain> {
     
     @EqualsAndHashCode.Include
     private Integer nObj;
     
     private TributosDomain tribCalc;
+    
+    @Schema(description = "Indica se o cálculo foi simulado (true), com base em alíquotas informadas pelo usuário, ou não (false)")
+    private boolean calculoSimulado;
     
     @JsonIgnore
     public boolean possuiImpostoSeletivo() {
