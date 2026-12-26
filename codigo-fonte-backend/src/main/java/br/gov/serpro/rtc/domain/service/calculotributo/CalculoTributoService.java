@@ -6,6 +6,11 @@ package br.gov.serpro.rtc.domain.service.calculotributo;
 import static br.gov.serpro.rtc.domain.model.enumeration.TributoEnum.CBS;
 import static br.gov.serpro.rtc.domain.model.enumeration.TributoEnum.IBS_ESTADUAL;
 import static br.gov.serpro.rtc.domain.model.enumeration.TributoEnum.IBS_MUNICIPAL;
+import static br.gov.serpro.rtc.shared.util.ArredondamentoUtils.arredondarValorFiscal;
+import static br.gov.serpro.rtc.shared.util.ArredondamentoUtils.multiplicar;
+import static br.gov.serpro.rtc.shared.util.ArredondamentoUtils.percentualParaFracao;
+import static java.math.BigDecimal.ZERO;
+import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -17,6 +22,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import br.gov.serpro.rtc.api.model.input.ItemOperacaoInput;
+import br.gov.serpro.rtc.api.model.input.calculadora.enumeration.TipoEnteGovernamental;
 import br.gov.serpro.rtc.api.model.output.CbsIbsOutput;
 import br.gov.serpro.rtc.api.model.roc.AjusteCompetenciaDomain;
 import br.gov.serpro.rtc.api.model.roc.CBSDomain;
@@ -29,11 +35,13 @@ import br.gov.serpro.rtc.api.model.roc.IBSCBSDomain;
 import br.gov.serpro.rtc.api.model.roc.IBSMunDomain;
 import br.gov.serpro.rtc.api.model.roc.IBSUFDomain;
 import br.gov.serpro.rtc.api.model.roc.ImpostoSeletivoDomain;
+import br.gov.serpro.rtc.api.model.roc.MemoriaCalculoDomain;
 import br.gov.serpro.rtc.api.model.roc.MonofasiaDiferimentoDomain;
 import br.gov.serpro.rtc.api.model.roc.MonofasiaDomain;
 import br.gov.serpro.rtc.api.model.roc.MonofasiaPadraoDomain;
 import br.gov.serpro.rtc.api.model.roc.MonofasiaRetencaoDomain;
 import br.gov.serpro.rtc.api.model.roc.MonofasiaRetidoAnteriormenteDomain;
+import br.gov.serpro.rtc.api.model.roc.ReducaoAliquotaDomain;
 import br.gov.serpro.rtc.api.model.roc.TransferenciaCreditoDomain;
 import br.gov.serpro.rtc.api.model.roc.TributacaoCompraGovernamentalDomain;
 import br.gov.serpro.rtc.api.model.roc.TributacaoRegularDomain;
@@ -42,11 +50,16 @@ import br.gov.serpro.rtc.api.model.roc.TributosDomain;
 import br.gov.serpro.rtc.domain.model.dto.TratamentoClassificacaoDTO;
 import br.gov.serpro.rtc.domain.model.enumeration.TributoEnum;
 import br.gov.serpro.rtc.domain.service.MemoriaCalculoService;
+import br.gov.serpro.rtc.domain.service.TransferenciaCBSService;
 import br.gov.serpro.rtc.domain.service.calculotributo.model.AliquotaImpostoSeletivoModel;
 import br.gov.serpro.rtc.domain.service.calculotributo.model.OperacaoModel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Serviço responsável por orquestrar o cálculo de CBS, IBS e Imposto Seletivo
+ * de um item, inclusive a geração da memória de cálculo.
+ */
 @Slf4j
 @RequiredArgsConstructor
 @Service
@@ -55,6 +68,7 @@ public class CalculoTributoService {
 	private final CalculoCbsIbsService calculoCbsIbsService;
 	private final CalculoImpostoSeletivoService calculoImpostoSeletivoService;
 	private final MemoriaCalculoService memoriaCalculoService;
+    private final TransferenciaCBSService transferenciaService;
 
     @Value("${application.ibs.enabled}")
     private boolean calculoIbsHabilitado;
@@ -69,7 +83,7 @@ public class CalculoTributoService {
 		TratamentoClassificacaoDTO tratamentoClassificacaoImpostoSeletivo = operacao
 				.getTratamentoClassificacao().getTratamentoClassificacaoImpostoSeletivo();
 
-		Boolean temDesoneracao = operacao.getTratamentoClassificacao().getTemDesoneracao();
+		boolean temDesoneracao = operacao.getTratamentoClassificacao().isTemDesoneracao();
 
 		TratamentoClassificacaoDTO tratamentoClassificacaoCbsIbsDesoneracao = null;
 		if (temDesoneracao) {
@@ -93,25 +107,29 @@ public class CalculoTributoService {
         CbsIbsOutput cbs = null;
         CbsIbsOutput ibsEstadual = null;
         CbsIbsOutput ibsMunicipal = null;
+        MemoriaCalculoDomain memoriaCalculo = null;
         if (tratamentoClassificacaoCbsIbs != null) {
             final BigDecimal impostoSeletivoCalculado = impostoSeletivo != null
                     ? impostoSeletivo.getValorImpostoSeletivo()
-                    : BigDecimal.ZERO;
+                    : ZERO;
             
             log.debug("Iniciando cálculo assíncrono de CBS/IBS...");
             final CompletableFuture<CbsIbsOutput> cbsFuture = calcularCbsIbsAsync(CBS, null, null, item,
                     tratamentoClassificacaoCbsIbs, impostoSeletivoCalculado, temDesoneracao, data,
-                    tratamentoClassificacao, true);
+                    operacao.getTpEnteGov(), operacao.getPRedutor(), true);
 
-            final var calcularIBS = calculoIbsHabilitado || nbs != null;
+            final var calcularIBSEstadual = calculoIbsHabilitado || isNotBlank(nbs)
+                    || possuiAliquotaIbsInformada(item, IBS_ESTADUAL);
+            final var calcularIBSMunicipal = calculoIbsHabilitado || isNotBlank(nbs)
+                    || possuiAliquotaIbsInformada(item, IBS_MUNICIPAL);
 
             final CompletableFuture<CbsIbsOutput> ibsEstadualFuture = calcularCbsIbsAsync(IBS_ESTADUAL,
                     operacao.getCodigoUf(), null, item, tratamentoClassificacaoCbsIbs, impostoSeletivoCalculado,
-                    temDesoneracao, data, tratamentoClassificacao, calcularIBS);
+                    temDesoneracao, data, operacao.getTpEnteGov(), operacao.getPRedutor(), calcularIBSEstadual);
 
             final CompletableFuture<CbsIbsOutput> ibsMunicipalFuture = calcularCbsIbsAsync(IBS_MUNICIPAL,
                     null, operacao.getCodigoMunicipio(), item, tratamentoClassificacaoCbsIbs, impostoSeletivoCalculado,
-                    temDesoneracao, data, tratamentoClassificacao, calcularIBS);
+                    temDesoneracao, data, operacao.getTpEnteGov(), operacao.getPRedutor(), calcularIBSMunicipal);
 
             // Sincroniza e obtém os resultados
             try {
@@ -135,16 +153,28 @@ public class CalculoTributoService {
                 throw new RuntimeException("Erro ao calcular CBS/IBS", e.getCause());
             }
 
+            final var baseCalculo = item.getBaseCalculo();
+            memoriaCalculo = new MemoriaCalculoDomain(
+                    memoriaCalculoService.gerarMemoriaCalculoCbsIbs(tratamentoClassificacao, cbs, baseCalculo,
+                            item.getQuantidade(), item.getUnidade(), data),
+                    calcularIBSEstadual ? memoriaCalculoService.gerarMemoriaCalculoCbsIbs(tratamentoClassificacao,
+                            ibsEstadual, baseCalculo, item.getQuantidade(), item.getUnidade(), data) : null,
+                    calcularIBSMunicipal ? memoriaCalculoService.gerarMemoriaCalculoCbsIbs(tratamentoClassificacao,
+                            ibsMunicipal, baseCalculo, item.getQuantidade(), item.getUnidade(), data) : null);
+
         }
 
-        if (temDesoneracao && impostoSeletivo != null) {
-            impostoSeletivo.setVIS(BigDecimal.ZERO);
-        }
+        // Regra: Suspensão de CBS e IBS não suspende o Imposto Seletivo automaticamente.
+        // if (temDesoneracao && impostoSeletivo != null) {
+        //     impostoSeletivo.setVIS(BigDecimal.ZERO);
+        // }
 		
+        final var ibsCbs = getIBSCBS(item, cbs, ibsEstadual, ibsMunicipal, operacao.getTpEnteGov(), data);
+        ibsCbs.setMemoriaCalculo(memoriaCalculo);
 		return TributosDomain
 				.builder()
 				.IS(impostoSeletivo)
-				.IBSCBS(getIBSCBS(item, cbs, ibsEstadual, ibsMunicipal))
+                .IBSCBS(ibsCbs)
 				.build();
 	}
 	
@@ -158,7 +188,6 @@ public class CalculoTributoService {
 	 * @param impostoSeletivoCalculado
 	 * @param temDesoneracao
 	 * @param data
-	 * @param tratamentoClassificacao
 	 * @param calcularTributo
 	 * @return
 	 */
@@ -171,7 +200,8 @@ public class CalculoTributoService {
 	        BigDecimal impostoSeletivoCalculado,
 	        Boolean temDesoneracao,
 	        LocalDate data,
-	        TratamentoClassificacaoDTO tratamentoClassificacao,
+	        TipoEnteGovernamental tpEnteGov,
+	        BigDecimal pRedutor,
 	        boolean calcularTributo
 	) {
 	    return CompletableFuture.supplyAsync(() -> {
@@ -183,24 +213,19 @@ public class CalculoTributoService {
 	        log.debug("> {} - Iniciando cálculo assíncrono", descricao);
 	        CbsIbsOutput output = calculoCbsIbsService.calcularCbsIbs(
 	                tributo, codigoUf, codigoMunicipio, item,
-	                tratamentoClassificacaoCbsIbs, impostoSeletivoCalculado, temDesoneracao, data);
+	                tratamentoClassificacaoCbsIbs, impostoSeletivoCalculado, temDesoneracao, data, tpEnteGov, pRedutor);
 	        log.debug("> {} - Cálculo assíncrono finalizado", descricao);
-	        
-	        log.debug(">> {} - Iniciando memória de cálculo", descricao);
-	        memoriaCalculoService.gerarMemoriaCalculoCbsIbs(
-	                tratamentoClassificacao, output, item.getQuantidade(), item.getUnidade(), data);
-	        log.debug(">> {} - Memória de cálculo finalizada", descricao);
 	        return output;
 	    });
 	}
 
-    private static IBSCBSDomain getIBSCBS(ItemOperacaoInput item, CbsIbsOutput cbs, CbsIbsOutput ibsEstadual,
-            CbsIbsOutput ibsMunicipal) {
+    private IBSCBSDomain getIBSCBS(ItemOperacaoInput item, CbsIbsOutput cbs, CbsIbsOutput ibsEstadual,
+            CbsIbsOutput ibsMunicipal, TipoEnteGovernamental tpEnteGov, LocalDate dataFatoGerador) {
         final var monofasia = getMonofasia(cbs, ibsEstadual, ibsMunicipal);
         return IBSCBSDomain.builder()
                 .CST(item.getCst())
                 .cClassTrib(item.getCClassTrib())
-                .gIBSCBS(monofasia == null ? getGIBSCBS(cbs, ibsEstadual, ibsMunicipal) : null) // FIXME somente se não for monofásico
+                .gIBSCBS(monofasia == null ? getGIBSCBS(cbs, ibsEstadual, ibsMunicipal, tpEnteGov, dataFatoGerador) : null) // FIXME somente se não for monofásico
                 .gIBSCBSMono(monofasia)
                 .gTransfCred(getTransferenciaCredito(cbs, ibsEstadual, ibsMunicipal))
                 .gAjusteCompet(getAjusteCompetencia(cbs, ibsEstadual, ibsMunicipal))
@@ -210,27 +235,119 @@ public class CalculoTributoService {
                 .build();
     }
 
-    private static GrupoIBSCBSDomain getGIBSCBS(CbsIbsOutput cbs, CbsIbsOutput ibsEstadual, CbsIbsOutput ibsMunicipal) {
+    private GrupoIBSCBSDomain getGIBSCBS(CbsIbsOutput cbs, CbsIbsOutput ibsEstadual, CbsIbsOutput ibsMunicipal, TipoEnteGovernamental tpEnteGov, LocalDate dataFatoGerador) {
+        
+        // CST sem gIBSCBS (ex: imunidade): nenhum tributo foi calculado, não gera grupo.
+        // Analisar a possibilidade de usar OR.
+        if (cbs == null && ibsEstadual == null && ibsMunicipal == null) {
+            return null;
+        }
+
         final var vBC = getVBC(ibsMunicipal, getVBC(ibsEstadual, getVBC(cbs, null)));
-        final var ibsUF = getIBSUF(ibsEstadual);
-        final var ibsMun = getIBSMun(ibsMunicipal);
-        final var vIBS = getVIbs(ibsUF, ibsMun);
-        final var tributacaoRegular = getTributacaoRegular(cbs, ibsEstadual, ibsMunicipal);
+        final var pTransferenciaCBS = transferenciaService.getPercentualTransferencia(dataFatoGerador);
         final var compraGovernamental = getCompraGovernamental(cbs, ibsEstadual, ibsMunicipal);
-        return GrupoIBSCBSDomain.builder()
+        final var compraGovernamentalEfetiva = compraGovernamental == null ? null
+                : compraGovernamental.getValoresEfetivos(tpEnteGov, pTransferenciaCBS, dataFatoGerador, vBC);
+        
+		/*
+		 * Tratar o impacto das compras governamentais efetivas (com rateio entre os
+		 * entes já realizado) nos valores do grupo IBS/CBS. Ajustar os dados dos
+		 * CbsIbsOutput originais antes de criar os grupos com base nos seus valores 
+		 */
+        /**
+        	Suspensão com compra gov
+        	------------------------ 
+        	Grupo Principal 	 - tem que ser zero, pois está suspenso
+        	Grupo gRed 			 - mesmo não permitido (suspensão) deve ser criado (compra governamental) com o percentual de redução igual a zero (suspensão) e alíquota efetiva igual a zero (suspensão, mesmo que seja compra gov)
+        	Grupo gTribRegular   - tem que apresentar o cálculo sem suspensão e com o desconto (se for o caso) e o rateio da compra gov
+        	Grupo gTribCompraGov - tem que apresentar o cálculo com suspensão, tudo zerado
+         */ 
+        
+        if (compraGovernamentalEfetiva != null) {
+            trataImpactoCompraGov(cbs, compraGovernamentalEfetiva.getPAliqCBS(),
+                    compraGovernamentalEfetiva.getVTribCBS(), vBC);
+            trataImpactoCompraGov(ibsEstadual, compraGovernamentalEfetiva.getPAliqIBSUF(),
+                    compraGovernamentalEfetiva.getVTribIBSUF(), vBC);
+            trataImpactoCompraGov(ibsMunicipal, compraGovernamentalEfetiva.getPAliqIBSMun(),
+                    compraGovernamentalEfetiva.getVTribIBSMun(), vBC);
+        }
+
+        final var gIBSUF = getIBSUF(ibsEstadual);
+        final var gIBSMun = getIBSMun(ibsMunicipal);
+        final var vIBS = getVIbs(gIBSUF, gIBSMun);
+        final var gCBS = getCbs(cbs);
+        final var tributacaoRegular = getTributacaoRegular(cbs, ibsEstadual, ibsMunicipal);
+        
+        if (tributacaoRegular != null && compraGovernamental != null) {
+        	// suspensao com compra gov - zera valores
+			compraGovernamental.zerarValores();
+		}
+        		
+		return GrupoIBSCBSDomain.builder()
 		        .vBC(vBC)
-                .gIBSUF(ibsUF)
-                .gIBSMun(ibsMun)
+                .gIBSUF(gIBSUF)
+                .gIBSMun(gIBSMun)
                 .vIBS(vIBS)
-		        .gCBS(getCbs(cbs))
+		        .gCBS(gCBS)
 		        .gTribRegular(tributacaoRegular)
 		        .gTribCompraGov(compraGovernamental)
 		        .build();
     }
+    
+    /**
+     * Leva ao grupo principal de um tributo o resultado da redistribuição da compra
+     * governamental: a alíquota efetiva redistribuída (4 casas) e o valor calculado com ela.
+     * <p>
+     * Com diferimento, o {@code vDif} e o valor devido saem da alíquota publicada no grupo
+     * principal: {@code vDif = arred2(vBC × alíquota publicada ÷ 100 × pDif ÷ 100)} e o devido é
+     * {@code arred2(vBC × alíquota publicada ÷ 100) − vDif}.
+     *
+     * @param tributo saída do cálculo do tributo (CBS, IBS da UF ou IBS do Município)
+     * @param aliquotaEfetiva alíquota redistribuída, em pontos percentuais
+     * @param valor {@code arred2(vBC × aliquotaEfetiva ÷ 100)}
+     * @param vBC base de cálculo publicada do item
+     */
+    private static void trataImpactoCompraGov(CbsIbsOutput tributo, BigDecimal aliquotaEfetiva, BigDecimal valor,
+            BigDecimal vBC) {
+        if (tributo == null) {
+            return;
+        }
+        var grupoReducao = tributo.getGrupoReducao();
+        if (grupoReducao == null) {
+            grupoReducao = ReducaoAliquotaDomain.builder().pRedAliq(ZERO).build();
+            tributo.setGrupoReducao(grupoReducao);
+        }
 
+        final var tributacaoRegular = tributo.getTributacaoRegular();
+        if (tributacaoRegular != null) {
+            // possui suspensao
+            grupoReducao.setPRedAliq(ZERO);
+            grupoReducao.setPAliqEfet(ZERO);
+            tributo.setTributoDevido(ZERO);
+            tributacaoRegular.setAliquotaEfetiva(aliquotaEfetiva);
+            tributacaoRegular.setTributoDevido(valor);
+            return;
+        }
+
+        grupoReducao.setPAliqEfet(aliquotaEfetiva);
+        final var diferimento = tributo.getGrupoDiferimento();
+        if (diferimento == null) {
+            tributo.setTributoDevido(valor);
+            return;
+        }
+        final var bruto = arredondarValorFiscal(multiplicar(vBC, percentualParaFracao(aliquotaEfetiva)));
+        final var vDif = arredondarValorFiscal(multiplicar(
+                multiplicar(vBC, percentualParaFracao(aliquotaEfetiva)),
+                percentualParaFracao(diferimento.getPDif())));
+        diferimento.setVDif(vDif);
+        final var devido = bruto.subtract(vDif);
+        tributo.setTributoDevido(devido.signum() < 0 ? ZERO : devido);
+    }
+
+    /** {@code vIBS} do item: soma do {@code vIBSUF} e do {@code vIBSMun} publicados. */
     private static BigDecimal getVIbs(IBSUFDomain ibsUF, IBSMunDomain ibsMun) {
-        final var vIbsUF = ibsUF != null ? ibsUF.getVIBSUF() : BigDecimal.ZERO;
-        final var vIbsMun = ibsMun != null ? ibsMun.getVIBSMun() : BigDecimal.ZERO;
+        final var vIbsUF = ibsUF != null ? ibsUF.getVIBSUF() : ZERO;
+        final var vIbsMun = ibsMun != null ? ibsMun.getVIBSMun() : ZERO;
         return vIbsUF.add(vIbsMun);
     }
 	
@@ -254,7 +371,6 @@ public class CalculoTributoService {
         ibsUF.setGDevTrib(getDevolucaoTributos(ibsEstadual));
         ibsUF.setGRed(ibsEstadual.getGrupoReducao());
         ibsUF.setVIBSUF(ibsEstadual.getTributoDevido());
-        ibsUF.setMemoriaCalculo(ibsEstadual.getMemoriaCalculo());
         return ibsUF;
     }
 	
@@ -268,7 +384,6 @@ public class CalculoTributoService {
         ibsMun.setGDevTrib(getDevolucaoTributos(ibsMunicipal));
         ibsMun.setGRed(ibsMunicipal.getGrupoReducao());
         ibsMun.setVIBSMun(ibsMunicipal.getTributoDevido());
-        ibsMun.setMemoriaCalculo(ibsMunicipal.getMemoriaCalculo());
         return ibsMun;
 	}
 
@@ -282,7 +397,6 @@ public class CalculoTributoService {
         cbs.setGDevTrib(getDevolucaoTributos(cbsOut));
         cbs.setGRed(cbsOut.getGrupoReducao());
         cbs.setVCBS(cbsOut.getTributoDevido());
-        cbs.setMemoriaCalculo(cbsOut.getMemoriaCalculo());
         return cbs;
     }
     
@@ -347,10 +461,50 @@ public class CalculoTributoService {
         return null;
     }
     
-    // TODO - Implementar compra governamental
     private static TributacaoCompraGovernamentalDomain getCompraGovernamental(CbsIbsOutput cbs, 
             CbsIbsOutput ibsEstadual, CbsIbsOutput ibsMunicipal) {
+        
+        final var possuiCompraGovCBS = possuiCompraGov(cbs);
+        final var possuiCompraGovIBSUF = possuiCompraGov(ibsEstadual);
+        final var possuiCompraGovIBSMun = possuiCompraGov(ibsMunicipal);
+        
+        boolean possuiCompraGov = possuiCompraGovCBS && possuiCompraGovIBSUF && possuiCompraGovIBSMun;
+        if (possuiCompraGov) {
+            // aqui, fazer o merge das compras governamentais de cada tributo em um só
+            final var compraGovCBS = cbs.getCompraGovernamental();
+            final var compraGovIBSUF = ibsEstadual.getCompraGovernamental();
+            final var compraGovIBSMun = ibsMunicipal.getCompraGovernamental();
+            
+            return TributacaoCompraGovernamentalDomain.builder()
+                    .pAliqCBS(compraGovCBS.getPAliqCBS())
+                    .vTribCBS(compraGovCBS.getVTribCBS())
+                    .pAliqIBSUF(compraGovIBSUF.getPAliqIBSUF())
+                    .vTribIBSUF(compraGovIBSUF.getVTribIBSUF())
+                    .pAliqIBSMun(compraGovIBSMun.getPAliqIBSMun())
+                    .vTribIBSMun(compraGovIBSMun.getVTribIBSMun())
+                    .build();
+        } else {
+            boolean possuiAlgumDiferente = possuiCompraGovCBS || possuiCompraGovIBSUF || possuiCompraGovIBSMun;
+            if (possuiAlgumDiferente) {
+                throw new RuntimeException("Erro ao consolidar valores de compras governamentais. Algum dos tributos não calculou compra governamental.");
+            }
+        }
         return null;        
+    }
+
+	private static boolean possuiCompraGov(CbsIbsOutput v) {
+		return v != null && v.possuiCompraGov();
+	}
+
+    private static boolean possuiAliquotaIbsInformada(ItemOperacaoInput item, TributoEnum tributo) {
+        if (item.getAliquotasNominais() == null) {
+            return false;
+        }
+        return switch (tributo) {
+            case IBS_ESTADUAL -> item.getAliquotasNominais().getIbsEstadual() != null;
+            case IBS_MUNICIPAL -> item.getAliquotasNominais().getIbsMunicipal() != null;
+            default -> false;
+        };
     }
     
     // TODO - Implementar transferência de crédito
@@ -402,12 +556,12 @@ public class CalculoTributoService {
                     .gMonoDif(monoDif);
             
             // Calcular totalizadores
-            var vIBSMono = monoPadrao != null ? monoPadrao.getVIBSMono() : BigDecimal.ZERO;
-            var vCBSMono = monoPadrao != null ? monoPadrao.getVCBSMono() : BigDecimal.ZERO;
-            var vIBSMonoReten = monoReten != null ? monoReten.getVIBSMonoReten() : BigDecimal.ZERO;
-            var vCBSMonoReten = monoReten != null ? monoReten.getVCBSMonoReten() : BigDecimal.ZERO;
-            var vIBSMonoDif = monoDif != null ? monoDif.getVIBSMonoDif() : BigDecimal.ZERO;
-            var vCBSMonoDif = monoDif != null ? monoDif.getVCBSMonoDif() : BigDecimal.ZERO;
+            var vIBSMono = monoPadrao != null ? monoPadrao.getVIBSMono() : ZERO;
+            var vCBSMono = monoPadrao != null ? monoPadrao.getVCBSMono() : ZERO;
+            var vIBSMonoReten = monoReten != null ? monoReten.getVIBSMonoReten() : ZERO;
+            var vCBSMonoReten = monoReten != null ? monoReten.getVCBSMonoReten() : ZERO;
+            var vIBSMonoDif = monoDif != null ? monoDif.getVIBSMonoDif() : ZERO;
+            var vCBSMonoDif = monoDif != null ? monoDif.getVCBSMonoDif() : ZERO;
             
             var vTotIBSMonoItem = vIBSMono.add(vIBSMonoReten).subtract(vIBSMonoDif);
             var vTotCBSMonoItem = vCBSMono.add(vCBSMonoReten).subtract(vCBSMonoDif);

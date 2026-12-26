@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import tools.jackson.databind.annotation.JsonSerialize;
 
 import br.gov.serpro.rtc.api.model.SerializationVisibility;
 import br.gov.serpro.rtc.config.serializer.BigDecimalTDec0302_04Serializer;
@@ -17,10 +17,14 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Representa a apuração do IBS de competência municipal no item, com alíquota,
+ * diferimento, devolução, redução, valor devido e memória de cálculo.
+ */
 @Getter
 @Setter
 @JsonInclude(NON_NULL)
-@JsonPropertyOrder({ "pIBSMun", "gDif", "gDevTrib", "gRed", "vIBSMun", "memoriaCalculo" })
+@JsonPropertyOrder({ "pIBSMun", "gDif", "gDevTrib", "gRed", "vIBSMun" })
 public class IBSMunDomain implements SerializationVisibility {
 
     @JsonSerialize(using = BigDecimalTDec0302_04Serializer.class)
@@ -39,9 +43,6 @@ public class IBSMunDomain implements SerializationVisibility {
     @JsonSerialize(using = BigDecimalTDec1302Serializer.class)
     @Schema(description = "Valor do IBS de competência do Município")
     private BigDecimal vIBSMun = ZERO;
-    
-    @Schema(description = "Memória de Cálculo")
-    private String memoriaCalculo;
     
     @JsonIgnore
     public BigDecimal getVDif() {

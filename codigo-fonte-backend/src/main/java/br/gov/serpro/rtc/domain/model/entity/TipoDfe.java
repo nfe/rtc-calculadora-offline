@@ -13,6 +13,10 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+/**
+ * Entidade JPA da tabela {@code TIPO_DFE} que representa tipos de documento
+ * fiscal eletrônico, com tipo numérico, sigla, descrição e vigência.
+ */
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @Data
 @Entity
@@ -24,7 +28,7 @@ public class TipoDfe {
     @Column(name = "TPDF_ID")
     private Long id;
     
-    //@NotNull
+    @NotNull
     @Column(name = "TPDF_TIPO")
     private Integer tipo;
 
@@ -42,5 +46,13 @@ public class TipoDfe {
 
     @Column(name = "TPDF_FIM_VIGENCIA")
     private LocalDate fimVigencia;
+    
+    @NotNull
+    @Column(name = "TPDF_B_PERMITE_NCM_ZERO")
+	private boolean permiteNcmZero;
+
+    @NotNull
+    @Column(name = "TPDF_B_POSSUI_TRATAMENTO_CALCULADORA")
+	private boolean possuiTratamento;
 
 }
