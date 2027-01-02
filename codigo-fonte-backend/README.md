@@ -1,193 +1,56 @@
-# Script de Cópia Otimizada - copy_src_optimized.py
+# API do Regime Geral
 
-Este script Python automatiza o processo de preparação de código fonte para distribuição offline de projetos Spring Boot, copiando e configurando arquivos dos repositórios originais para estruturas de projeto customizadas.
+Código-fonte da API do Regime Geral da Calculadora de Tributos da Reforma Tributária sobre o Consumo:
+cálculo dos tributos do regime geral (CBS, IBS e Imposto Seletivo). É o mesmo fonte que gerou o `api-regime-geral.jar` da versão offline.
 
-## 📋 Funcionalidades
+## Requisitos
 
-- **Cópia automatizada** de código fonte com exclusões inteligentes
-- **Gerenciamento de configurações** YML específicas para ambiente offline
-- **Processamento multi-projeto** (Backend e Split Payment)
-- **Limpeza automática** de arquivos desnecessários
-- **Substituição de configurações** originais por versões customizadas
+- JDK 25 (`java` no `PATH` ou `JAVA_HOME`);
+- acesso ao Maven Central: o Maven Wrapper (`mvnw`) baixa o Maven, os plugins e as dependências
+  na primeira execução. Não é preciso instalar o Maven nem configurar outro repositório.
 
-## 🏗️ Estrutura de Projetos
+## Compilar e testar
 
-### Projetos Processados:
-1. **Backend (api-regime-geral)** - API principal da calculadora
-2. **Split Payment** - API de pagamento simplificado
+Rode a partir deste diretório:
 
-### Diretórios de Origem:
-```
-../repositorios/backend/src/       → ../api-regime-geral/src/
-../repositorios/splitpayment/src/  → ../splitpayment/src/
-```
-
-### Configurações Customizadas:
-```
-./yml/api-regime-geral/    → Configurações para backend
-./yml/splitpayment/        → Configurações para split payment
-./xml/api-regime-geral/    → POM.xml do backend
-./xml/splitpayment/        → POM.xml do split payment
-```
-
-## 🔧 Como Funciona
-
-### Etapa 1: Cópia do Código Fonte
-- Copia recursivamente todos os arquivos dos repositórios
-- Aplica exclusões configuradas (ex: configurações de segurança online)
-- Preserva estrutura de diretórios
-
-### Etapa 2: Limpeza de Configurações
-- Remove **TODOS** os arquivos `application*.yml` originais
-- Limpa diretórios: `src/main/resources/` e `src/test/resources/`
-
-### Etapa 3: Aplicação de Configurações Customizadas
-- Copia automaticamente arquivos das pastas `yml_dir`
-- **Inteligência automática** de destino:
-  - Arquivos com "test" no nome → `src/test/resources/`
-  - Outros arquivos → `src/main/resources/`
-
-### Etapa 4: Arquivos Adicionais
-- Copia arquivos Maven (`.mvn`, `mvnw`, `flyway`)
-- Aplica POM.xml customizado
-- Copia scripts auxiliares
-
-### Etapa 5: Limpeza Final
-- Remove arquivos específicos desnecessários
-- Limpa metadados não utilizados
-
-## 🚀 Uso
-
-### Execução Básica:
 ```bash
-cd scripts/
-python3 copy_src_optimized.py
+./mvnw verify          # Linux e macOS
+mvnw.cmd verify        # Windows
 ```
 
-### Pré-requisitos:
-- Python 3.x
-- Repositórios baixados em `../repositorios/`
-- Configurações personalizadas nas pastas `yml/` e `xml/`
+O comando gera o banco de dados, compila, roda os testes e gera `target/api-regime-geral.jar`.
 
-## 📁 Estrutura de Arquivos
+Para só gerar o jar, sem os testes: `./mvnw package -DskipTests`.
 
-```
-scripts/
-├── copy_src_optimized.py          # Script principal
-├── README.md                      # Esta documentação
-├── yml/
-│   ├── api-regime-geral/
-│   │   ├── application-offline.yml
-│   │   └── application-testes.yml
-│   └── splitpayment/
-│       └── application-offline.yml
-└── xml/
-    ├── api-regime-geral/
-    │   └── pom.xml
-    └── splitpayment/
-        └── pom.xml
-```
+## Banco de dados
 
-## ⚙️ Configurações por Projeto
+O banco SQLite da calculadora não acompanha o fonte: ele é criado pelos scripts de `sql/`, com o
+Flyway, no primeiro build.
 
-### Backend (api-regime-geral)
-- **Exclusões**: Configurações HTTP, OpenAPI e Security
-- **Configurações**: Aplicações offline e de teste
-- **Arquivos especiais**: Flyway para migração de banco
+- `sql/criacao/` tem o script de criação e os que rodam antes e depois da migração;
+  `sql/manutencao/` tem as alterações, aplicadas em ordem numérica;
+- quando `calculadora/db/calculadora-pro.db` não existe, o build cria o banco em `target/banco/` e, se
+  a migração termina sem erro, copia o arquivo para `calculadora/db/`. Com o arquivo no lugar, os
+  builds seguintes não geram o banco de novo;
+- para gerar só o banco: `./mvnw initialize` (`mvnw.cmd initialize` no Windows);
+- para gerar o banco de novo, apague `calculadora/db/calculadora-pro.db` e rode o build. O banco é
+  sempre criado do zero: o Flyway não é aplicado sobre um banco já gerado.
 
-### Split Payment
-- **Configurações**: Apenas aplicação offline
-- **Estrutura**: Simplificada sem exclusões específicas
+A API e os testes abrem o banco somente para leitura.
 
-## 🔍 Padrões de Exclusão
+## Executar
 
-```python
-exclude_patterns = [
-    "main/**/config/http",      # Configurações HTTP online
-    "main/**/config/openapi",   # Documentação API online
-    "main/**/config/security"   # Configurações de segurança online
-]
+```bash
+java -XX:-UseBASE64Intrinsics -jar target/api-regime-geral.jar --spring.profiles.active=offline
 ```
 
-## 📝 Logs e Monitoramento
+Rode a partir deste diretório: a API abre o banco em `./calculadora/db/`.
+A API fica em `http://localhost:8080/api` e a documentação em
+`http://localhost:8080/api/swagger-ui.html`.
 
-O script fornece logs detalhados de todas as operações:
+A opção `-XX:-UseBASE64Intrinsics` é um contorno temporário de segurança para a CVE-2026-114938
+(corrupção de memória no decodificador Base64 do OpenJDK, em processadores x86-64 com AVX-512
+VBMI). Use-a em toda execução da API enquanto o JDK instalado não trouxer a correção; com um JDK
+corrigido, ela pode ser retirada.
 
-```
-=== Processando BACKEND ===
-
-1. Copiando ../repositorios/backend/src para ../api-regime-geral/src (excluindo padrões)
-2. Removendo todos os arquivos application*.yml originais dos diretórios de recursos
-3. Auto-copiando todos os arquivos YML de ./yml/api-regime-geral
-4. Copiando arquivos e pastas adicionais
-5. Removendo outros arquivos desnecessários
-
-=== Processamento do BACKEND concluído ===
-```
-
-## 🎯 Vantagens da Abordagem
-
-### Automatização Completa
-- **Sem configuração manual** de cada arquivo
-- **Detecção automática** de destino para configurações
-- **Processo repetível** e confiável
-
-### Flexibilidade
-- **Fácil adição** de novos arquivos YML
-- **Configuração centralizada** por projeto
-- **Exclusões configuráveis** por padrão
-
-### Manutenibilidade
-- **Código limpo** com funções especializadas
-- **Comentários em português** para clareza
-- **Estrutura modular** para extensibilidade
-
-## 🔧 Customização
-
-### Adicionar Novo Projeto:
-1. Crie função `get_novo_projeto_config()`
-2. Adicione chamada em `main()`
-3. Configure pastas `yml/` e `xml/` correspondentes
-
-### Modificar Exclusões:
-```python
-'exclude_patterns': [
-    "main/**/config/novo_padrao",
-    "test/**/config/exclusao"
-]
-```
-
-### Adicionar Mapeamentos:
-```python
-'additional_mapping': {
-    "origem/arquivo": "destino/arquivo",
-    "origem/pasta/": "destino/pasta/"
-}
-```
-
-## 📋 Resultado Final
-
-Após execução, os projetos estarão prontos para:
-- **Compilação offline** com Maven
-- **Execução em ambiente isolado**
-- **Distribuição como pacote completo**
-
-## 🐛 Solução de Problemas
-
-### Arquivo não encontrado:
-- Verifique se repositórios estão em `../repositorios/`
-- Confirme estrutura de pastas `yml/` e `xml/`
-
-### Configurações não aplicadas:
-- Verifique nomes dos arquivos YML
-- Confirme que arquivos têm extensão `.yml`
-
-### Exclusões não funcionando:
-- Verifique padrões glob em `exclude_patterns`
-- Teste padrões com caracteres curinga `**` e `*`
-
----
-
-**Desenvolvido para**: Pipeline de Distribuição Offline da Calculadora  
-**Versão**: Otimizada com tradução PT-BR  
-**Compatibilidade**: Python 3.x, Windows/Linux
+Este fonte gera o banco com vigências antecipadas para testes. O nome do arquivo é mantido por compatibilidade com a API.

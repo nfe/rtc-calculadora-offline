@@ -8,10 +8,15 @@ import lombok.experimental.UtilityClass;
 
 @UtilityClass
 public final class AssertUtils {
-    
+
+    /**
+     * Compara o valor obtido com o esperado pelo valor numérico, sem arredondar o obtido. O objeto
+     * de resposta guarda o número publicado, já arredondado no cálculo; o teste confere esse
+     * número como ele é.
+     */
     public static void isEqualByComparingTo(BigDecimal actual, String expected) {
         assertThat(actual).isNotNull();
-        assertThat(actual).isEqualByComparingTo(expected);
+        assertThat(actual).isEqualByComparingTo(new BigDecimal(expected));
     }
 
     public static void isEqualByComparingTo(BigDecimal actual, BigDecimal expected) {

@@ -11,14 +11,14 @@ import java.math.BigDecimal;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import br.gov.serpro.rtc.api.model.input.basecalculo.BaseCalculoCibsInput;
 
@@ -138,7 +138,7 @@ class Teste_BaseCalculoCibs_Controller {
     void teste_novosCamposLC214() throws Exception {
         BaseCalculoCibsInput input = new BaseCalculoCibsInput();
         input.setAnoFatoGerador(2027);
-        input.setValorBem(new BigDecimal("500.00"));;
+        input.setValorBem(new BigDecimal("500.00"));
         input.setCosip(new BigDecimal("5.00"));
         input.setIpi(new BigDecimal("50.00"));
         input.setDescontoIncondicional(new BigDecimal("15.00"));
