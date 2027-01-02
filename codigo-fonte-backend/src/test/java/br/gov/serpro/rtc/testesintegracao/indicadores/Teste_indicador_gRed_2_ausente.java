@@ -5,19 +5,19 @@ package br.gov.serpro.rtc.testesintegracao.indicadores;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.Resource;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 
+import tools.jackson.databind.ObjectMapper;
+
 import br.gov.serpro.rtc.api.model.input.OperacaoInput;
 import br.gov.serpro.rtc.domain.service.CalculadoraService;
-import br.gov.serpro.rtc.util.JsonResourceObjectMapper;
 
 /**
  * Teste do indicador de grupo de redução (gRed).
@@ -33,21 +33,17 @@ import br.gov.serpro.rtc.util.JsonResourceObjectMapper;
 @ActiveProfiles("testes")
 class Teste_indicador_gRed_2_ausente {
 
-    private static JsonResourceObjectMapper<OperacaoInput> mapper;
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @Autowired
     private CalculadoraService calculadoraService;
-
-    @BeforeAll
-    static void setup() {
-        mapper = new JsonResourceObjectMapper<>(OperacaoInput.class);
-    }
 
     @Test
     void testIndicadorGRedAusente(
             final @Value("classpath:entradas/indicadores/Teste_indicador_gRed_2_ausente.json") Resource resourceFile)
             throws Exception {
-        final var operacao = mapper.loadTestJson(resourceFile);
+        final var operacao = objectMapper.readValue(resourceFile.getInputStream(), OperacaoInput.class);
         final var resultado = calculadoraService.calcularTributos(operacao);
 
         assertThat(resultado).isNotNull();

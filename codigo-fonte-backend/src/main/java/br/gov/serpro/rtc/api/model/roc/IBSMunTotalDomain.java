@@ -9,7 +9,7 @@ import java.util.function.Predicate;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import tools.jackson.databind.annotation.JsonSerialize;
 
 import br.gov.serpro.rtc.api.model.SerializationVisibility;
 import br.gov.serpro.rtc.api.model.roc.reduce.IBSMunTotalAccumulator;
@@ -18,6 +18,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Consolida os totais do IBS de competência municipal, somando diferimento,
+ * devolução de tributos e valor apurado.
+ */
 @Getter
 @Setter
 @JsonInclude(NON_NULL)
